@@ -6,6 +6,12 @@
   min-height: 0;
 }
 
+.single {
+  display: grid;
+  height: 100%;
+  min-height: 0;
+}
+
 .panel {
   display: flex;
   flex-direction: column;
@@ -127,6 +133,11 @@
     grid-template-columns: minmax(0, 1fr);
     /* Both panels split their content into pages, so neither grows with it: give them the same room. */
     grid-template-rows: repeat(2, minmax(50vh, auto));
+    height: auto;
+  }
+
+  .single {
+    grid-template-rows: minmax(50vh, auto);
     height: auto;
   }
 }

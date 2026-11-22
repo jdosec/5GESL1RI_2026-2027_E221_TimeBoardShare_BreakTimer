@@ -3,11 +3,18 @@ import type { FieldDef, FieldKind } from '../../config/schema'
 import styles from './ConfigPanel.module.css'
 import { MarkdownToolbar } from './MarkdownToolbar'
 
+type FieldValue = string | number | readonly number[]
+
+/** Lists read back the way they are typed, so the draft is not rewritten while typing. */
+function formatValue(value: FieldValue): string {
+  return Array.isArray(value) ? value.join(', ') : String(value)
+}
+
 interface ConfigFieldProps {
   field: FieldDef
-  value: string | number
+  value: FieldValue
   /** Value from the config source, when this field overrides it. */
-  sourceValue?: string | number
+  sourceValue?: FieldValue
   /** Validates and applies the raw input; returns an error message when rejected. */
   onChange: (raw: string) => string | null
   /** Drops the override and goes back to the source value. */
@@ -21,14 +28,16 @@ interface ConfigFieldProps {
 export function ConfigField({ field, value, sourceValue, onChange, onReset }: ConfigFieldProps) {
   const id = useId()
   const errorId = `${id}-error`
-  const [draft, setDraft] = useState(String(value))
-  const [synced, setSynced] = useState(value)
+  const text = formatValue(value)
+  const [draft, setDraft] = useState(text)
+  const [synced, setSynced] = useState(text)
   const [error, setError] = useState<string | null>(null)
   const textarea = useRef<HTMLTextAreaElement>(null)
 
-  if (value !== synced) {
-    setSynced(value)
-    setDraft(String(value))
+  // Compared as text: a list is a new array each time it is parsed.
+  if (text !== synced) {
+    setSynced(text)
+    setDraft(text)
     setError(null)
   }
 
@@ -86,8 +95,8 @@ export function ConfigField({ field, value, sourceValue, onChange, onReset }: Co
   )
 }
 
-function formatSourceValue(value: string | number): string {
-  const text = String(value)
+function formatSourceValue(value: FieldValue): string {
+  const text = formatValue(value)
   if (text === '') return '(vide)'
   return text.length > 60 ? `${text.slice(0, 60)}…` : text
 }
@@ -96,6 +105,7 @@ const WIDE_KINDS: FieldKind[] = ['textarea', 'markdown', 'url']
 
 const INPUT_ATTRIBUTES = {
   text: { type: 'text' },
+  list: { type: 'text', spellCheck: false, placeholder: '30, 10, 5' },
   url: { type: 'url', inputMode: 'url', spellCheck: false, placeholder: 'https://…' },
   number: { type: 'number' },
   time: { type: 'time', step: 1 },

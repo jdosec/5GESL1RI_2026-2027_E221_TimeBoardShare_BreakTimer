@@ -37,6 +37,7 @@ export function Screen({ config, faq, faqStatus }: ScreenProps) {
             faqStatus={faqStatus}
             cycleSeconds={config.cycle}
             faqAlert={config.faqAlert}
+            panels={config.panels}
           />
         ) : (
           <TimerPanel config={config} size="large" />

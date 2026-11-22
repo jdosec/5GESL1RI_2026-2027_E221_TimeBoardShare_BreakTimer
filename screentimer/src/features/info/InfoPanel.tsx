@@ -1,6 +1,6 @@
-import { useMemo, useState, type ReactNode } from 'react'
-import type { FaqAlert } from '../../config/schema'
-import { useCycle } from '../../hooks/useCycle'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import type { FaqAlert, Panels } from '../../config/schema'
+import { useTicker } from '../../hooks/useCycle'
 import { usePages } from '../../hooks/usePages'
 import type { SourceState } from '../../sources/useSource'
 import { FaqList } from '../faq/FaqList'
@@ -18,30 +18,65 @@ interface InfoPanelProps {
   faqStatus: SourceState
   cycleSeconds: number
   faqAlert: FaqAlert
+  panels: Panels
 }
 
-/** Instructions and FAQ side by side, each split into as many pages as needed to fit. */
-export function InfoPanel({ instructions, faq, faqStatus, cycleSeconds, faqAlert }: InfoPanelProps) {
+type Section = 'instructions' | 'faq'
+
+/**
+ * Instructions and FAQ, each split into as many pages as needed to fit: side
+ * by side with `panels` 2, or one after the other in a single panel with 1.
+ */
+export function InfoPanel({ instructions, faq, faqStatus, cycleSeconds, faqAlert, panels }: InfoPanelProps) {
   const faqChanges = useFaqAlert(faq, faqStatus.settled, faqAlert)
+  const [section, setSection] = useState<Section>('instructions')
+  const [seenChanges, setSeenChanges] = useState(faqChanges)
+  // Stable, so a re-render does not fire PagedPanel's end-of-cycle effect twice.
+  const nextSection = useCallback(() => setSection((s) => (s === 'instructions' ? 'faq' : 'instructions')), [])
+
+  // A FAQ change brings the FAQ on screen right away in single-panel mode.
+  if (faqChanges !== seenChanges) {
+    setSeenChanges(faqChanges)
+    if (faqChanges > 0) setSection('faq')
+  }
+
+  const instructionsPanel = (onCycleEnd?: () => void) => (
+    <PagedPanel
+      key="instructions"
+      title="Consignes"
+      items={instructions}
+      renderList={(rows) => <InstructionList rows={rows} />}
+      empty="Aucune consigne."
+      cycleSeconds={cycleSeconds}
+      onCycleEnd={onCycleEnd}
+    />
+  )
+  const faqPanel = (onCycleEnd?: () => void) => (
+    <PagedPanel
+      key="faq"
+      title="Questions fréquentes"
+      items={faq}
+      renderList={(entries) => <FaqList entries={entries} />}
+      empty="Aucune question pour le moment."
+      cycleSeconds={cycleSeconds}
+      status={<FaqStatus status={faqStatus} />}
+      alertKey={faqChanges}
+      onCycleEnd={onCycleEnd}
+    />
+  )
+
+  if (panels === '1') {
+    return (
+      <div className={styles.single}>
+        {section === 'instructions' ? instructionsPanel(nextSection) : faqPanel(nextSection)}
+      </div>
+    )
+  }
 
   return (
     <div className={styles.split}>
-      <PagedPanel
-        title="Consignes"
-        items={instructions}
-        renderList={(rows) => <InstructionList rows={rows} />}
-        empty="Aucune consigne."
-        cycleSeconds={cycleSeconds}
-      />
-      <PagedPanel
-        title="Questions fréquentes"
-        items={faq}
-        renderList={(entries) => <FaqList entries={entries} />}
-        empty="Aucune question pour le moment."
-        cycleSeconds={cycleSeconds}
-        status={<FaqStatus status={faqStatus} />}
-        alertKey={faqChanges}
-      />
+      {instructionsPanel()}
+      {faqPanel()}
     </div>
   )
 }
@@ -56,16 +91,36 @@ interface PagedPanelProps<T> {
   status?: ReactNode
   /** Shows a short « Mise à jour » badge each time it changes; 0 shows nothing. */
   alertKey?: number
+  /**
+   * Called once every page has been shown for `cycleSeconds`, even when there
+   * is a single page. Without it, the pages loop forever.
+   */
+  onCycleEnd?: () => void
 }
 
 /** Rotates through the pages every `cycleSeconds`, unless paused on this screen. */
-function PagedPanel<T>({ title, items, renderList, empty, cycleSeconds, status, alertKey = 0 }: PagedPanelProps<T>) {
+function PagedPanel<T>({
+  title,
+  items,
+  renderList,
+  empty,
+  cycleSeconds,
+  status,
+  alertKey = 0,
+  onCycleEnd,
+}: PagedPanelProps<T>) {
   const { viewportRef, measureRef, pages: fitted } = usePages(items)
   const [paused, setPaused] = useState(false)
 
   // An empty list still gets one page, which shows the `empty` message.
   const pages = useMemo<(readonly T[])[]>(() => (fitted.length > 0 ? fitted : [[]]), [fitted])
-  const index = useCycle(pages.length, cycleSeconds, paused)
+  const tick = useTicker(cycleSeconds, !paused && (pages.length > 1 || onCycleEnd !== undefined))
+  const index = tick % pages.length
+  const cycleDone = tick > 0 && index === 0
+
+  useEffect(() => {
+    if (cycleDone) onCycleEnd?.()
+  }, [cycleDone, onCycleEnd])
   const page = pages[index] ?? []
   const rotating = pages.length > 1
   const pauseLabel = `${paused ? 'Reprendre' : 'Mettre en pause'} la rotation : ${title}`

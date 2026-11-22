@@ -7,11 +7,12 @@
     "duration": 120,
     "start": "",
     "minStay": 30,
-    "warning": 10,
+    "warning": [30, 10],
     "instructions": "",
     "refresh": 60,
     "cycle": 15,
-    "faqAlert": "visual"
+    "faqAlert": "visual",
+    "panels": "2"
   },
   "faq": []
 }

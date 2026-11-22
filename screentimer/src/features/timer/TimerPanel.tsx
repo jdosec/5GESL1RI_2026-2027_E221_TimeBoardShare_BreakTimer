@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import type { AppConfig } from '../../config/schema'
 import { useNow } from '../../hooks/useNow'
 import { formatClock, formatDuration } from '../../utils/time'
@@ -16,7 +17,12 @@ export function TimerPanel({ config, size }: TimerPanelProps) {
   const canLeave = timer.leaveAt !== null && now >= timer.leaveAt
 
   return (
-    <section className={styles.panel} data-status={timer.status} data-size={size}>
+    <section
+      className={styles.panel}
+      data-status={timer.status}
+      data-size={size}
+      style={timer.alert ? ({ '--severity': timer.alert.severity } as CSSProperties) : undefined}
+    >
       <div className={styles.heading}>
         <h1 className={styles.course}>
           {config.course || (config.mode === 'break' ? 'Pause' : 'Examen')}
@@ -45,16 +51,14 @@ export function TimerPanel({ config, size }: TimerPanelProps) {
   )
 }
 
-function statusLabel({ status, startsAt }: TimerState): string | null {
+function statusLabel({ status, startsAt, alert }: TimerState): string | null {
   switch (status) {
     case 'idle':
       return 'En attente'
     case 'scheduled':
       return startsAt && `Début à ${formatClock(startsAt)}`
-    case 'orange':
-      return 'Moins de 30 minutes'
-    case 'red':
-      return 'Dernières minutes'
+    case 'warning':
+      return alert && (alert.severity === 1 ? 'Dernières minutes' : `Moins de ${alert.minutes} min`)
     case 'finished':
       return 'Temps écoulé'
     default:

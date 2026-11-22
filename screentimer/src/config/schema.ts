@@ -8,6 +8,12 @@ export const MODES = ['exam', 'break'] as const
 /** How the screen signals a change of the FAQ. */
 export const FAQ_ALERTS = ['off', 'visual', 'sound', 'both'] as const
 
+/** Exam layout: instructions and FAQ side by side (`2`) or alternating in one panel (`1`). */
+export const PANELS = ['1', '2'] as const
+
+/** Most end-of-time alerts a screen can have. */
+export const MAX_WARNINGS = 5
+
 interface Bounds {
   min: number
   max: number
@@ -32,6 +38,27 @@ const integer = ({ min, max }: Bounds) =>
     v.integer('Nombre entier attendu'),
     v.minValue(min, `Minimum ${min}`),
     v.maxValue(max, `Maximum ${max}`),
+  )
+
+/**
+ * List of minutes. Accepts an array (JSON), a single number (old configs) or
+ * a comma-separated string (URL params, form inputs). Order is free.
+ */
+const minutesList = (bounds: Bounds) =>
+  v.pipe(
+    v.union(
+      [
+        v.array(v.unknown()),
+        v.pipe(v.number(), v.transform((n) => [n])),
+        v.pipe(
+          v.string(),
+          v.transform((s) => s.split(',').map((part) => part.trim()).filter(Boolean)),
+        ),
+      ],
+      'Liste de minutes attendue',
+    ),
+    v.array(integer(bounds)),
+    v.maxLength(MAX_WARNINGS, `${MAX_WARNINGS} alertes maximum`),
   )
 
 /** Config texts can come from a pad: they get the same cleaning as the FAQ. */
@@ -66,8 +93,8 @@ export const configSchema = v.object({
   start: timeOfDay,
   /** Minutes after the start before students may leave the room. */
   minStay: integer(LIMITS.minStay),
-  /** Minutes before the end when the timer switches to its warning state. */
-  warning: integer(LIMITS.warning),
+  /** Minutes before the end at which the timer changes color, one alert per value. */
+  warning: minutesList(LIMITS.warning),
   /** Markdown: headings, paragraphs and lists (see README). */
   instructions: text(5000),
   /** Polling interval of the config and FAQ sources, in seconds. */
@@ -76,6 +103,8 @@ export const configSchema = v.object({
   cycle: integer(LIMITS.cycle),
   /** Alert shown and/or played when the FAQ changes. */
   faqAlert: v.picklist(FAQ_ALERTS, 'Alerte inconnue'),
+  /** Exam layout, see `PANELS`. */
+  panels: v.picklist(PANELS, 'Disposition inconnue'),
 })
 
 export type AppConfig = v.InferOutput<typeof configSchema>
@@ -83,6 +112,7 @@ export type ConfigKey = keyof AppConfig
 export type ConfigPatch = Partial<AppConfig>
 export type Mode = AppConfig['mode']
 export type FaqAlert = AppConfig['faqAlert']
+export type Panels = AppConfig['panels']
 
 export const CONFIG_KEYS = Object.keys(configSchema.entries) as ConfigKey[]
 
@@ -94,15 +124,17 @@ export const DEFAULT_CONFIG: AppConfig = {
   duration: 120,
   start: '',
   minStay: 30,
-  warning: 10,
+  warning: [10],
   instructions: '',
   refresh: 60,
   cycle: 15,
   faqAlert: 'visual',
+  panels: '2',
 }
 
 /** `markdown`: a textarea with the Markdown toolbar. */
-export type FieldKind = 'text' | 'url' | 'textarea' | 'markdown' | 'number' | 'time' | 'select'
+/** `list`: comma-separated values. */
+export type FieldKind = 'text' | 'list' | 'url' | 'textarea' | 'markdown' | 'number' | 'time' | 'select'
 
 export interface FieldDef {
   key: ConfigKey
@@ -129,7 +161,16 @@ export const CONFIG_FIELDS: readonly FieldDef[] = [
   { key: 'room', label: 'Salle', kind: 'text' },
   { key: 'start', label: 'Heure de début', kind: 'time' },
   { key: 'minStay', label: 'Sortie autorisée après (min)', kind: 'number', ...LIMITS.minStay },
-  { key: 'warning', label: 'Alerte de fin (min)', kind: 'number', ...LIMITS.warning },
+  { key: 'warning', label: 'Alertes de fin (min, séparées par « , »)', kind: 'list' },
+  {
+    key: 'panels',
+    label: 'Disposition',
+    kind: 'select',
+    options: [
+      { value: '2', label: '2 panneaux (côte à côte)' },
+      { value: '1', label: '1 panneau (en alternance)' },
+    ],
+  },
   { key: 'cycle', label: 'Rotation des pages (s)', kind: 'number', ...LIMITS.cycle },
   {
     key: 'faqAlert',

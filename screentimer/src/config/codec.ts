@@ -50,6 +50,9 @@ export function configFromSearch(params: URLSearchParams): ValidationResult {
 export function writeConfigToSearch(patch: ConfigPatch, params: URLSearchParams): void {
   for (const key of CONFIG_KEYS) {
     if (patch[key] === undefined) params.delete(key)
-    else params.set(key, String(patch[key]))
+    else {
+      const value = patch[key]
+      params.set(key, Array.isArray(value) ? value.join(',') : String(value))
+    }
   }
 }

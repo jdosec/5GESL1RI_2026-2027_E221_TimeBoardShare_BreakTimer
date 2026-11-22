@@ -10,16 +10,13 @@
   border-radius: var(--radius);
 }
 
-.panel[data-status='orange'] {
-  --timer-color: orange;
-}
-
-.panel[data-status='red'] {
-  --timer-color: red;
+/* --severity (0 → 1, set inline) blends from the first alert's orange to the last one's red. */
+.panel[data-status='warning'] {
+  --timer-color: color-mix(in srgb, var(--danger) calc(var(--severity, 0) * 100%), var(--warning));
 }
 
 .panel[data-status='finished'] {
-  --timer-color: darkred;
+  --timer-color: var(--danger);
 }
 
 .panel[data-status='idle'],
