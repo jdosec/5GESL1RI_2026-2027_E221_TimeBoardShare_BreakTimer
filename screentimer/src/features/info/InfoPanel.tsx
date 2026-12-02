@@ -25,10 +25,12 @@ type Section = 'instructions' | 'faq'
 
 /**
  * Instructions and FAQ, each split into as many pages as needed to fit: side
- * by side with `panels` 2, or one after the other in a single panel with 1.
+ * by side with `panels` 2, one after the other in a single panel with 1, or
+ * only one of them with `instructions` / `faq`.
  */
 export function InfoPanel({ instructions, faq, faqStatus, cycleSeconds, faqAlert, panels }: InfoPanelProps) {
-  const faqChanges = useFaqAlert(faq, faqStatus.settled, faqAlert)
+  // No chime nor badge for a FAQ that is not on screen.
+  const faqChanges = useFaqAlert(faq, faqStatus.settled, panels === 'instructions' ? 'off' : faqAlert)
   const [section, setSection] = useState<Section>('instructions')
   const [seenChanges, setSeenChanges] = useState(faqChanges)
   // Stable, so a re-render does not fire PagedPanel's end-of-cycle effect twice.
@@ -65,19 +67,20 @@ export function InfoPanel({ instructions, faq, faqStatus, cycleSeconds, faqAlert
     />
   )
 
-  if (panels === '1') {
+  if (panels === '2') {
     return (
-      <div className={styles.single}>
-        {section === 'instructions' ? instructionsPanel(nextSection) : faqPanel(nextSection)}
+      <div className={styles.split}>
+        {instructionsPanel()}
+        {faqPanel()}
       </div>
     )
   }
 
+  // Single full-width panel: alternating with `1`, otherwise always the same section.
+  const shown = panels === '1' ? section : panels
+  const onCycleEnd = panels === '1' ? nextSection : undefined
   return (
-    <div className={styles.split}>
-      {instructionsPanel()}
-      {faqPanel()}
-    </div>
+    <div className={styles.single}>{shown === 'instructions' ? instructionsPanel(onCycleEnd) : faqPanel(onCycleEnd)}</div>
   )
 }
 

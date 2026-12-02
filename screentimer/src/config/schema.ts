@@ -8,8 +8,11 @@ export const MODES = ['exam', 'break'] as const
 /** How the screen signals a change of the FAQ. */
 export const FAQ_ALERTS = ['off', 'visual', 'sound', 'both'] as const
 
-/** Exam layout: instructions and FAQ side by side (`2`) or alternating in one panel (`1`). */
-export const PANELS = ['1', '2'] as const
+/**
+ * Exam layout: instructions and FAQ side by side (`2`), alternating in one
+ * panel (`1`), or only one of them, full width (`instructions`, `faq`).
+ */
+export const PANELS = ['1', '2', 'instructions', 'faq'] as const
 
 /** Most end-of-time alerts a screen can have. */
 export const MAX_WARNINGS = 5
@@ -169,6 +172,8 @@ export const CONFIG_FIELDS: readonly FieldDef[] = [
     options: [
       { value: '2', label: '2 panneaux (côte à côte)' },
       { value: '1', label: '1 panneau (en alternance)' },
+      { value: 'instructions', label: 'Consignes seulement' },
+      { value: 'faq', label: 'Questions seulement' },
     ],
   },
   { key: 'cycle', label: 'Rotation des pages (s)', kind: 'number', ...LIMITS.cycle },
